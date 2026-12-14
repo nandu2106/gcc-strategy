@@ -1,0 +1,46 @@
+{
+  "units": "meters",
+  "scale": "1:1",
+  "assets": [
+    {
+      "name": "Workstation",
+      "width": 0.54,
+      "height": 0.36,
+      "depth": 0.05,
+      "notes": "24-inch class monitor; 1.0 x 0.65 m desk; keyboard, stand and PC."
+    },
+    {
+      "name": "48-port access switch",
+      "width": 0.445,
+      "height": 0.044,
+      "depth": 0.35,
+      "notes": "1U chassis inspired by Catalyst 9200-48T; 48 RJ45 ports and uplinks."
+    },
+    {
+      "name": "Core / router",
+      "width": 0.445,
+      "height": 0.088,
+      "depth": 0.48,
+      "notes": "Illustrative 2U L3 chassis; 24 SFP-style ports, fan and PSU details."
+    },
+    {
+      "name": "Firewall appliance",
+      "width": 0.445,
+      "height": 0.044,
+      "depth": 0.4,
+      "notes": "Illustrative 1U appliance; management and security interfaces."
+    },
+    {
+      "name": "Cloud application server",
+      "width": 0.445,
+      "height": 0.088,
+      "depth": 0.6,
+      "notes": "Illustrative 2U server; represents a remote cloud app, not an on-premises cloud."
+    }
+  ],
+  "rack": {
+    "width": 0.62,
+    "height": 2.06,
+    "depth": 0.9
+  }
+}
