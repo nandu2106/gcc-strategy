@@ -1,0 +1,5 @@
+{
+  "name": "studio-relay", "version": "1.0.0", "private": true,"type":"module",
+  "dependencies": {"three":"0.175.0", "@fontsource-variable/manrope":"5.2.5", "@fontsource/ibm-plex-mono":"5.2.5","esbuild":"0.25.5"},
+  "scripts": {"build": "node bundle.mjs"}
+}
