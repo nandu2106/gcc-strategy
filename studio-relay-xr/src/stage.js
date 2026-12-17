@@ -2,11 +2,13 @@ import * as T from "three";
 import {PI,TAU,V,clamp,ease,group,mesh,metal,light,texture,picture,label,box,card,cyl,disc,ring,ball,bar,cable,black,rubber,body,steel,chrome,gold,brass,glass,white,warm,aqua,red,blue,amber,pink,gradient,glow,shadow,batch,text,roundRect,circle,seed} from './build.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-const segs=24, step=TAU/segs;
+const digits=[7,2,4,1,3,2,8,4,7,1,2,3,8,2,1,4,7,2,8,3,1,2,4,3];
+const segs=digits.length, step=TAU/segs;
+// The numbered wedges run clockwise. The pointer is at twelve o'clock.
+export function wheelResult(){return digits[(Math.round(wheelAngle(15)/step)%segs+segs)%segs]}
 function face(c,w,h){
  const colors=[['#004844','#01c3a4'],['#192264','#4668d5'],['#810f39','#fb4c6b'],['#104877','#21aeda'],['#752f0b','#ffb738'],['#491482','#ac67ef']];
  const idx=[4,0,1,2,3,0,5,1,4,2,0,3,5,0,2,1,4,0,5,3,2,0,1,3];
- const digits=[7,2,4,1,3,2,8,4,7,1,2,3,8,2,1,4,7,2,8,3,1,2,4,3];
  c.translate(w/2,h/2);c.scale(w/2048,h/2048);c.fillStyle='#141416';c.fillRect(-1024,-1024,2048,2048);
  for(let i=0;i<segs;i++){
   let [d,l]=colors[idx[i]];c.save();c.rotate(step*i);

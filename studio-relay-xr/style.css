@@ -46,3 +46,32 @@ dialog::backdrop{background:#020610b8;backdrop-filter:blur(7px)}.dialogtop{margi
 @media(max-height:620px) and (orientation:landscape){header{height:47px}.identity strong{font-size:1rem}.modes{padding:2px}.modes button,#vr{min-height:30px}.spot,.action{top:11px}#dock{padding-block:9px 6px}.title h1{font-size:1.05rem}.row{display:flex;gap:8px}#body{font-size:.84rem;line-height:1.33;min-height:2.66em;margin-top:4px}.controls{gap:1px;margin:0}.controls .square{width:34px;height:34px;min-height:34px}#play{min-height:38px;font-size:.86rem;padding:0 12px;min-width:110px}#timeline{margin-top:2px}#track button{font-size:0;min-height:21px;padding:20px 0 0}#chapters{display:flex}}
 @media(max-width:378px){#trace span{display:none}.modes button{padding-inline:6px}.controls{gap:1px}#play{min-width:106px;padding-inline:9px}.modes{left:46px}}
 
+
+#route{border-color:#7eeed975;background:#0b2228db;color:var(--mint)}
+#route[aria-pressed=true]{background:#77efd4;color:#102129}
+#track button{font-size:clamp(.71rem,1vw,.88rem);letter-spacing:-.01em}
+#track button[aria-current=step]{font-weight:710}
+@media(max-width:1150px){
+ #track button{font-size:0;padding:20px 0 0;min-height:21px}
+ #chapters{display:flex}
+ .controls{gap:3px}
+ .controls .square{width:36px}
+ #play{min-width:114px;font-size:.87rem;padding-inline:13px}
+}
+@media(max-width:620px){
+ .action{flex-direction:row;align-items:center;gap:5px}
+ #route,#trace{font-size:.75rem;min-height:31px;padding:0 8px}
+ #choices{right:0}
+ .spot{font-size:.62rem;padding:8px;letter-spacing:.03em}
+ #trace span{display:none}
+ #track{pointer-events:none}
+ #chapters{display:flex}
+ .title h1{font-size:1.07rem}
+ .controls .square{width:35px;height:35px}
+}
+@media(max-width:370px){#play{min-width:103px;font-size:.81rem;padding-inline:11px}.controls{gap:1px}.controls .square{width:32px}}
+@media(max-height:620px) and (orientation:landscape){
+ #track button{font-size:0;padding:20px 0 0;min-height:21px}
+ .controls{gap:1px} #body{font-size:.8rem}#chapters{display:flex}
+}
+

@@ -2,7 +2,8 @@ import * as T from 'three';
 import {V,PI,clamp,ease,group,lights,aqua,red,metal,light,card,texture,bar,box} from './build.js';
 import {shots,starts,duration,icon} from './tour.js';
 import {studio,presenter,wheelAngle} from './stage.js';
-import {effects,cameras,control,racks,cloud} from './gear.js';
+import {effects,cameras,control,racks} from './gear.js';
+import {buildRoute,routeView,fiberView} from './route.js';
 import {software} from './cpu.js';
 import {installVR} from './vr.js';
 const $=id=>document.getElementById(id),canvas=$('world'),seek=$('seek'),track=$('track'),dialog=$('dialog');
@@ -10,6 +11,7 @@ for(let el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.data
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let gpu,sw,host,immersive=false,xr=null;
 let index=0,t=0,auto=false,free=false,solo=false,trace=false,manualCam=-1,rawCompare=false,offline=false,dirty=true;
+let route,overview=false,screenView=false,fiberPath=false;
 let master=0,spin=0,prevMs=0,refresh=-2,lastDraw=-1,low=false,first=true;
 let yaw=0,pitch=0,zoom=1,panX=0,panY=0,freePos=V(),down=null,joy=[0,0],keys=new Set(),transition=null,updateTimer;
 const scene=new T.Scene(),rig=group(scene),camera=new T.PerspectiveCamera(34,1,.027,60);rig.add(camera);camera.rotation.order='YXZ';
@@ -36,7 +38,7 @@ function stopSpeaking(){speech?.cancel();spoken=''}
 function speak(){
  stopSpeaking();
  if(!narration||!speech)return;
- let line=shots[index].plain.replace('ATEM','A tem').replace('SDI','S D I').replace('VPC','V P C').replace('BGP','B G P').replace('CDN','C D N').replace('AWS','A W S').replace('IP ','I P ');
+ let line=shots[index].plain.replace('ATEM','A tem').replace(/\b(SDI|VPC|BGP|CDN|AWS|IP|HLS|HTTPS)\b/g,id=>id.split('').join(' '));
  const u=new SpeechSynthesisUtterance(line);u.lang='en-US';u.rate=speed;u.voice=voices.find(v=>v.voiceURI===voiceId)||null;spoken=line;
  u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')notify('This voice is unavailable. Choose another voice in settings.')};speech.speak(u)
 }
@@ -47,8 +49,19 @@ function sound(){
  if(narration)speak();else stopSpeaking();xr?.refresh()
 }
 function setChoice(){
- let c=$('choices');c.replaceChildren();c.hidden=free||![1,3,4,5].includes(index);
+ $('route').hidden=free||index<7;
+ $('route').setAttribute('aria-pressed',overview);
+ $('route').textContent=overview?'Close-up':'Full route';
+ let c=$('choices');c.replaceChildren();c.hidden=free||![1,3,4,5,7,8,13].includes(index)||overview;
  if(c.hidden)return;
+ if(index===7||index===8){
+  let b=document.createElement('button');
+  b.textContent=fiberPath?(index===7?'Rack view':'Port view'):'Fiber path';
+  b.setAttribute('aria-pressed',fiberPath);b.onclick=toggleFiber;c.append(b);return
+ }
+ if(index===13){
+  let b=document.createElement('button');b.textContent=screenView?'Player view':'Screen view';b.onclick=toggleScreen;c.append(b);return
+ }
  if(index===5){
   let b=document.createElement('button');b.textContent=offline?'Restore A':'Take A offline';b.setAttribute('aria-pressed',offline);b.onclick=failA;c.append(b);return
  }
@@ -58,6 +71,14 @@ function setChoice(){
   b.onclick=()=>{if(index===4)rawCompare=!!i;else manualCam=i;setChoice();refresh=-1;dirty=true;xr?.refresh()};c.append(b)
  })
 }
+function refreshView(){
+ panX=panY=0;zoom=1;transition=null;$('curtain').style.opacity=0;
+ if(immersive)xr?.go(index);else cameraUpdate();
+ refreshUI()
+}
+function toggleRoute(){overview=!overview;fiberPath=screenView=false;refreshView()}
+function toggleFiber(){fiberPath=!fiberPath;overview=screenView=false;refreshView()}
+function toggleScreen(){overview=false;screenView=!screenView;refreshView()}
 function failA(){
  offline=!offline;refreshUI();
  if(offline)notify('Encoder A offline · B is still sending video',3300);
@@ -82,6 +103,19 @@ function seekUI(){
 function poseShot(i,time=t){
  const s=shots[i],u=clamp((time-starts[i])/s.seconds);
  let eye=V(...s.eye),look=V(...s.target),fov=s.fov;
+ const fitFov=(f,r)=>camera.aspect>=r?f:Math.min(112,Math.atan(Math.tan(f*PI/360)*r/camera.aspect)*360/PI);
+ if(overview||fiberPath){
+  const v=overview?routeView:fiberView;
+  const fit=fitFov(v.fov,v.fit);
+  // Back up to the stage for a portrait view of all six stations.
+  const eye=V(...v.eye),look=V(...v.target);
+  if(overview&&camera.aspect<1.05){
+   eye.set(0,3.75,-.74);
+   return {eye,look,fov:Math.min(128,Math.atan(.96/camera.aspect)*360/PI)}
+  }
+  return {eye,look,fov:fit}
+ }
+ if(screenView&&i===13)return {eye:V(-6.32,1.397,7.24),look:V(-6.51,1.344,8.525),fov:fitFov(46,1.79)};
  if(!reduced){
   let l=ease(u);
   if(i===0){eye.x+=.46*l;eye.z-=1.96*l;eye.y-=.21*l;look.y+=.025*l;fov+=3*l}
@@ -95,10 +129,13 @@ function poseShot(i,time=t){
   else if(i===4){eye.x+=.1*l;look.x+=.05*l;eye.z-=.074*l}
   else if(i===5){eye.x+=.33*l;eye.y-=.17*l}
   else if(i===6||i===7){eye.x+=.17*l;eye.y-=.138*l;look.y-=.071*l}
-  else if(i===8){eye.x+=.22*l;eye.z-=.15*l}
-  else if(i===9){eye.x-=.125*l;eye.z-=.087*l;look.y+=.033*l}
+  else if(i>=8&&i<13){eye.x-=.335*l;eye.z+=.14*l;eye.y-=.084*l}
+  else if(i===13){
+   const h=ease((u-.32)/.49);
+   eye.lerp(V(-6.276,1.403,7.201),h);look.lerp(V(-6.487,1.355,8.519),h);fov+=3*h
+  }
  }
- let fit=[1.08,1.26,1.65,1.78,2.75,1.2,1.18,1.36,1.66,1.3][i];
+ let fit=[1.08,1.26,1.65,1.78,2.75,1.2,1.18,1.36,1.32,1.31,1.32,1.36,1.32,1.84][i];
  if(camera.aspect<fit)fov=2*Math.atan(Math.tan(fov*PI/360)*fit/camera.aspect)*180/PI;
  return {eye,look,fov:Math.min(96,fov)}
 }
@@ -123,9 +160,11 @@ function cameraUpdate(){
 }
 function onChange(old,withMotion){
  $('curtain').style.opacity=0;
- if(!immersive&&!reduced&&withMotion&&old>=0){
-  transition={eye:camera.position.clone(),look:camera.position.clone().addScaledVector(camera.getWorldDirection(V()),camera.position.distanceTo(V(...shots[old].target))),fov:camera.fov,at:master,length:1.17,fade:false};
-  if(Math.abs(old-index)>1||[1,2,5,8,9].includes(Math.max(old,index))){transition.length=.62;transition.fade=true}
+ if(index<7)overview=false;
+ fiberPath=screenView=false;
+ if(!immersive&&!reduced&&withMotion&&old>=0&&!overview){
+  transition={eye:camera.position.clone(),look:camera.position.clone().addScaledVector(camera.getWorldDirection(V()),camera.position.distanceTo(V(...shots[old].target))),fov:camera.fov,at:master,length:old>=8&&index>=8?1.85:1.17,fade:false};
+  if(Math.abs(old-index)>1||[1,2,5,8].includes(Math.max(old,index))){transition.length=.62;transition.fade=true}
  }else{transition=null;$('curtain').style.opacity=0}
  panX=panY=0;zoom=1;manualCam=-1;rawCompare=false;offline=false;refresh=-1;free=false;
  if(!immersive)cameraUpdate();else xr?.go(index);
@@ -143,13 +182,15 @@ function play(){
 function mode(toFree){
  if(toFree===free)return;
  if(toFree){
+  overview=fiberPath=screenView=false;
   transition=null;$('curtain').style.opacity=0;freePos.copy(camera.position);let r=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');yaw=r.y;pitch=r.x;auto=false;solo=false;free=true;zoom=1;stopSpeaking();
   if(!immersive)notify(matchMedia('(pointer:coarse)').matches?'Drag to look around. Use the thumbstick to walk.':'Drag to look around. Use W A S D to walk and Q / E to change height.',3600)
  }else{free=false;panX=panY=0;zoom=1;cameraUpdate();if(immersive)xr?.go(index);notify('')}
  refreshUI()
 }
-function toggleTrace(){trace=!trace;refreshUI();notify(trace?'Amber · SDI and fiber     Teal · LAN     Blue · routed IP':'Only the current signal is highlighted')}
+function toggleTrace(){trace=!trace;refreshUI();notify(trace?'Amber · SDI and fiber    Teal · network    Violet · video    Blue · delivery':'Only the current signal is highlighted')}
 function configure(){
+ $('route').onclick=toggleRoute;
  seek.max=duration;
  for(let s of shots){let b=document.createElement('button');b.textContent=s.short;b.title=s.title;b.style.flexGrow=s.seconds;b.onclick=()=>jump(s.i);track.append(b)}
  seek.oninput=()=>{
@@ -205,10 +246,10 @@ function panel(kind){
  if(kind==='chapters')for(let s of shots){
   const btn=document.createElement('button');btn.className='chapter'+(s.i===index?' active':'');btn.innerHTML='<span>'+pad(s.i+1)+'</span>'+s.title;btn.onclick=()=>{dialog.close();jump(s.i)};content.append(btn)
  }else{
-  const guide='<p>Open this page in a WebXR headset browser, such as the Meta Quest browser, and select <strong>Enter VR</strong>. Allow immersive mode when prompted.</p><p>Use the left stick to walk, the right stick to turn, and either trigger to select. Squeeze the grip to show or hide the control panel.</p>';
+  const guide='<p>Open this page in a WebXR headset browser, such as the Meta Quest browser, and select <strong>Enter VR</strong>. Allow immersive mode when prompted.</p><p>Use the left stick to walk, the right stick to turn, and either trigger to select. Grip hides or shows the menu. Hold <strong>A or X</strong> and aim to move the menu. Release to pin it. Press <strong>B or Y</strong> to bring it back. Open Scenes to jump to a station. Choose Fiber path at the router or Direct Connect to look across the room. Full route shows the delivery wall. While placing the menu, push the same thumbstick up or down to change its distance.</p>';
   if(kind==='vr')content.innerHTML='<p>This browser did not start an immersive VR session. You can still take the tour or explore in 3D.</p>'+guide;
   else{
-   content.innerHTML='<p>Choose a scene to see it once, or select <strong>Start tour</strong> to play all ten scenes. Drag the timeline to review a handoff.</p><h3>Explore</h3><p>Drag to look around. Scroll to zoom. Use <strong>W A S D</strong> to move and <strong>Q / E</strong> to change height. On a touch screen, use the thumbstick.</p><p><strong>Space</strong> plays or pauses. Left and right skip scenes. Press <strong>R</strong> to replay, <strong>F</strong> to change modes and <strong>M</strong> for narration.</p><h3>Narration</h3><label>English voice<select id="voices"></select></label><button id="testVoice" class="primary">Hear this scene</button><h3>Headset</h3>'+guide+'<h3>About this simulation</h3><p>This fictional studio uses a sample ATEM-first signal path. The playback speed, signal pulses, camera cuts and screen data are illustrative. The green backing is shown in the production views. The tour replays the spin so each device can be inspected.</p><p><a target="_blank" rel="noopener" href="https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-transit-gateways.html">AWS routing reference</a> · <a target="_blank" rel="noopener" href="./credits.txt">Credits</a></p>';
+   content.innerHTML='<p>Choose a scene to see it once, or select <strong>Start tour</strong> to play all fourteen scenes. Drag the timeline to review a handoff.</p><h3>Explore</h3><p>Drag to look around. Scroll to zoom. Use <strong>W A S D</strong> to move and <strong>Q / E</strong> to change height. On a touch screen, use the thumbstick.</p><p><strong>Space</strong> plays or pauses. Left and right skip scenes. Press <strong>R</strong> to replay, <strong>F</strong> to change modes and <strong>M</strong> for narration.</p><h3>Narration</h3><label>English voice<select id="voices"></select></label><button id="testVoice" class="primary">Hear this scene</button><h3>Headset</h3>'+guide+'<h3>About this simulation</h3><p>This fictional studio uses a sample ATEM-first signal path. The playback speed, signal pulses, camera cuts and screen data are illustrative. The green backing is shown in the production views. The tour replays the spin so each device can be inspected. The cloud stations model one example route. Private contribution ends at ingest. The client receives HLS streaming video through CloudFront over the internet.</p><p><a target="_blank" rel="noopener" href="https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-transit-gateways.html">AWS routing reference</a> · <a target="_blank" rel="noopener" href="./credits.txt">Credits</a></p>';
    let v=$('voices');v.add(new Option('Browser default',''));voiceList();for(let q of voices)v.add(new Option(q.name+' · '+q.lang,q.voiceURI));v.value=voiceId;
    v.onchange=()=>voiceId=v.value;$('testVoice').onclick=()=>{if(!narration)sound();else speak()}
   }
@@ -233,8 +274,11 @@ function move(dt){
 let feedCursor=0;
 function updateFeeds(){
  const active=chosen(),need=free||immersive||index===3||index===4;
- let all=need||refresh<0?[0,1,2,3]:index===0||index===1?[0,1]:index===9?[3]:[0,3];
- if(immersive){feedCursor=(feedCursor+1)%4;all=[feedCursor]}
+ let all=need||refresh<0?[0,1,2,3]:index===0||index===1?[0,1]:index>=8?[3]:[0,3];
+ if(immersive){
+  const order=index>=8?[3,0,3,1,3,2]:[0,1,2,3];
+  feedCursor=(feedCursor+1)%order.length;all=[order[feedCursor]]
+ }
  let showKey=[3,4].includes(index),orig=world.backing.material;
  world.backing.scale.set(18,8.7,1);
  const previousTarget=gpu?.getRenderTarget();
@@ -255,7 +299,13 @@ function frame(ms){
  if(!immersive&&document.hidden)return;
  const last=index;
  if((auto||solo)&&!dialog.open){
-  t+=dt;
+  const prev=t;t+=dt;
+  // A cut across the room makes the long fiber run readable. VR keeps its viewpoint user-controlled.
+  if(index===7&&auto&&!reduced&&!free&&!immersive&&!overview&&!fiberPath&&prev<starts[7]+5.35&&t>=starts[7]+5.35){
+   const old=poseShot(7);fiberPath=true;
+   transition={...old,at:master,fade:true,length:.56};
+   setChoice()
+  }
   if(t>=starts[index+1]){
    if(auto&&index<shots.length-1){index++;onChange(last,true)}
    else {auto=solo=false;t=index===shots.length-1?duration:starts[index+1]-.001;refreshUI()}
@@ -279,17 +329,16 @@ function frame(ms){
  }
  cameraUpdate();
  spin=t%16.8;
- if(index===9)spin=t-starts[index];
- if(index===0)spin=t;
- if(index===1)spin=t;
+ if(index>=8)spin=(t-starts[8])%19;
+ if(index<2)spin=t;
  if(index===3||index===4)spin=1.2+(t-starts[index])*.93;
  world.rotor.rotation.z=wheelAngle(spin);
  world.pointer.rotation.z=-.18*Math.sin(world.rotor.rotation.z*24)*clamp((14.95-spin)*2);
  host(reduced?t:master,spin);sw?.newFrame();
- fx.tick(master,index,trace,offline);leds.offline(offline);
+ fx.tick(master,index,trace||overview,offline);route.tick(master,index,spin,overview);leds.offline(offline);
  for(let k=0;k<3;k++){cuts.indicators[k].material=k===cut?red:aqua;cuts[k].material=k===cut?red:metal('#bcc9d3',.15);cams[k].tally.material=k===cut?red:metal('#491921');cams[k].lamp.visible=k===cut}
  for(let j=0;j<leds.length;j++)leds[j].material=Math.sin(master*13+j*27)>.32?light('#285149'):aqua;
- if(refresh<0||master-refresh>(gpu?(immersive?.031:.074):.235)&&([0,1,3,4,9].includes(index)||free||immersive)){updateFeeds();refresh=master}
+ if(refresh<0||master-refresh>(gpu?(immersive?.031:.074):.235)&&([0,1,3,4].includes(index)||index>=8||overview||free||immersive)){updateFeeds();refresh=master}
  if(gpu)gpu.render(scene,camera);else sw.render(scene,camera);
  if(first){first=false;$('loading').hidden=true}
 }
@@ -303,14 +352,18 @@ async function start(){
  const load=presenter(world.stage);
  inputs=[screen(384,216),screen(384,216),screen(384,216)];screen(gpu?768:480,gpu?432:270);
  raw=new T.MeshBasicMaterial({map:inputs[0].map});pgm=new T.MeshBasicMaterial({map:mat[3].map});
- fx=effects(scene);cams=cameras(scene,inputs,fx);deskGroup=group(scene);cuts=control(deskGroup,inputs,raw,pgm,fx);leds=racks(scene,fx);cloud(scene,fx,pgm);
+ fx=effects(scene,!!gpu);cams=cameras(scene,inputs,fx);deskGroup=group(scene);cuts=control(deskGroup,inputs,raw,pgm,fx);leds=racks(scene,fx);route=buildRoute(scene,fx,pgm);
+ route.loadAvatar().then(()=>{dirty=true}).catch(e=>console.warn('Player avatar unavailable. The live display remains active.',e));
  host=await load;configure();refreshUI();resize();
- const state=()=>({index,auto:auto||solo,narration,trace,free,offline,voice:voices.find(q=>q.voiceURI===voiceId)?.name||'Default',cut:chosen()});
- if(gpu)xr=installVR({T,scene,rig,camera,gpu,shots,state,play,jump,sound,mode,toggleTrace,
-  changeVoice:()=>{voiceList();voiceId=voices[(voices.findIndex(q=>q.voiceURI===voiceId)+1)%Math.max(1,voices.length)]?.voiceURI||'';if(narration)speak();else sound()},
+ const state=()=>({index,auto:auto||solo,narration,trace,free,offline,overview,screenView,fiberPath,rawCompare,voice:voices.find(q=>q.voiceURI===voiceId)?.name||'Default',cut:chosen()});
+ if(gpu)xr=installVR({T,scene,rig,camera,gpu,shots,state,play,jump,sound,mode,toggleTrace,toggleRoute,toggleScreen,toggleFiber,
+  changeVoice:()=>{voiceList();voiceId=voices[(voices.findIndex(q=>q.voiceURI===voiceId)+1)%Math.max(1,voices.length)]?.voiceURI||'';if(narration)speak();else sound();xr?.refresh()},
   cut:()=>{if(index===5){failA();return}if(index===4)rawCompare=!rawCompare;else manualCam=(chosen()+1)%3;setChoice();refresh=-1},
   change:flag=>{immersive=flag;transition=null;auto=solo=false;free=false;stopSpeaking();if(!flag){rig.position.set(0,0,0);rig.rotation.set(0,0,0);resize();cameraUpdate()}refreshUI()}
  });
+ const url=new URLSearchParams(location.search);
+ const startAt=shots.findIndex(s=>s.short.toLowerCase()===url.get('scene')?.toLowerCase());
+ if(startAt>=0){index=startAt;t=starts[startAt];overview=index>=7&&url.get('view')==='route';fiberPath=[7,8].includes(index)&&url.get('view')==='fiber';refreshUI()}
  frame(performance.now());
  if(gpu)gpu.setAnimationLoop(frame);else {const tick=time=>{try{frame(time);requestAnimationFrame(tick)}catch(e){errorMessage(e)}};requestAnimationFrame(tick)}
 }

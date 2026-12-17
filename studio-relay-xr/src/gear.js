@@ -69,8 +69,29 @@ function tripod(parent,x,y,z){
  batch(g);
 }
 const signalColors=['#ffe2a0','#ffca6f','#61eedc','#67beff','#b8a4ff'];
-export function effects(root){
- const paths=[];
+export function effects(root,instanced=false){
+ const paths=[],batches=new Map();
+ // On WebGL, draw all moving pulses with one draw per material, even in stereo.
+ // The software renderer uses ordinary meshes with the same curves and timing.
+ function register(o){
+   let entry=batches.get(o.material);
+   if(!entry){entry={objects:[],mesh:null};batches.set(o.material,entry)}
+   entry.objects.push(o);o.updateMatrix()
+ }
+ function updateBatch({objects},material){
+   const entry=batches.get(material);
+   if(!entry.mesh){
+    entry.mesh=new T.InstancedMesh(objects[0].geometry,material,objects.length);
+    entry.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    entry.mesh.frustumCulled=false;material.forceSinglePass=true;root.add(entry.mesh)
+   }
+   const m=entry.mesh;m.count=0;
+   for(const o of objects)if(o.parent.visible){
+    o.matrix.setPosition(o.parent.position.x,o.parent.position.y,o.parent.position.z+o.position.z);
+    m.setMatrixAt(m.count++,o.matrix)
+   }
+   m.visible=m.count!==0;if(m.visible)m.instanceMatrix.needsUpdate=true
+ }
  function line(points,type,at,r=.011,count=3,role=''){
   let s=group(root);const shade=signalColors[type];
   const pipe=cable(s,metal(type<2?'#442c22':type===2?'#165c5f':'#334261',.16),points,r,Math.max(40,points.length*8));
@@ -78,15 +99,17 @@ export function effects(root){
   const beads=[];
   for(let i=0;i<count;i++){
    let b=group(s);ball(b,white,0,0,0,r*1.95,9);glow(b,0,0,.001,r*16,shade,1);
+   if(instanced){s.remove(b);b.children.forEach(register)}
    beads.push(b)
   }
-  paths.push({curve:pipe.userData.curve,beads,glowline,at,role})
+  paths.push({curve:pipe.userData.curve,beads,glowline,at,role,speed:role==="route"?Math.min(.91,1.38/pipe.userData.curve.getLength()):.43})
  }
  function tick(time,chapter,all,fail){
-  for(let {curve,beads,glowline,at,role} of paths){
+  for(let {curve,beads,glowline,at,role,speed} of paths){
    let on=(all||at.includes(chapter))&&!(role==="A"&&fail);glowline.visible=on;
-   beads.forEach((b,k)=>{b.visible=on;if(on)curve.getPointAt((time*.43+k/beads.length)%1,b.position)})
+   beads.forEach((b,k)=>{b.visible=on;if(on)curve.getPointAt((time*speed+k/beads.length)%1,b.position)})
   }
+  batches.forEach(updateBatch)
  }
  return {line,tick}
 }
@@ -260,48 +283,5 @@ export function racks(p,fx){
  fx.line([[-3.063,1.533,-.024],[-2.977,1.51,.077],[-2.96,1.335,.086],[-3.064,1.33,-.024]],2,[6],.007,2);
  fx.line([[-3.431,1.334,-.024],[-3.524,1.293,.075],[-3.514,1.165,.08],[-3.429,1.129,-.024]],3,[6,7],.007,2);
  fx.line([[-3.164,1.13,-.024],[-3.062,1.085,.072],[-3.026,.98,.081],[-3.092,.956,-.03]],1,[7,8],.007,2);
- fx.line([[-3.052,.957,-.03],[-2.777,.967,.118],[-2.7,.13,.289],[-2.75,.044,.52],[-2.85,.041,.771],[-4.55,.038,1.46],[-6.87,.052,2.08],[-7.17,.144,2.32],[-7.25,1.35,2.91],[-7.26,1.88,3.48]],1,[7,8],.012,7);
  return leds
 }
-export function cloud(p,fx,pgm){
- const g=group(p,-5.87,0,3.34);
- for(const s of [-1,1]){box(g,body,s*1.16,1.32,-.143,.086,2.64,.13);box(g,black,s*1.16,.041,0,.433,.081,.628,.029)}
- box(g,black,0,1.58,-.035,3.46,1.929,.178,.062);
- card(g,picture(1536,864,(c,w,h)=>{
-   c.fillStyle=gradient(c,[0,0,w,h],['#07111c','#12364a','#0c1425']);c.fillRect(0,0,w,h);
-   for(let y=0;y<h;y+=20)for(let x=0;x<w;x+=20)circle(c,x,y,1.3,'#76dacc4f');
-   text(c,'AWS   /   Direct Connect',79,76,47,'#f4f9ff','left');
-   text(c,'TRANSIT VIF      •      BGP',1446,76,25,'#9cdfdf','right','monospace');
-   roundRect(c,66,178,825,294,24,'#172936');roundRect(c,904,178,570,603,24,'#12364c');roundRect(c,66,475,825,306,24,'#192f49');
-   text(c,'CARRIER   /   COLOCATION',102,214,21,'#f8c486','left','monospace');
-   text(c,'AWS NETWORK',947,214,21,'#80f6e0','left','monospace');
-   text(c,'MEDIA DELIVERY',109,511,21,'#b7ccff','left','monospace');
- }),0,1.58,.059,3.39,1.872);
- let points=[[-1.18,1.82],[-.29,1.82],[.96,1.82],[.96,1.16],[-.29,1.16],[-1.18,1.16]];
- let names=['Studio edge','DX location','DX gateway','Transit Gateway','Streaming VPC','CDN edge'];
- points.forEach(([x,y],i)=>{
-  let m=[amber,amber,aqua,aqua,blue,blue][i];
-  box(g,m,x,y,.105,.708,.286,.068,.028);
-  box(g,black,x,y,.146,.69,.268,.037,.019);
-  tag(g,names[i],x,y-.048,.168,.646,.12,'#f2f7fd','#10151e');
-  for(let j=-1;j<2;j++)box(g,m,x+j*.042,y+.064,.172,.024,.033+.05*(j===0),.012);
-  if(!i)return;
-  let [a,b]=points[i-1];
-  fx.line([[a-5.87,b,3.46],[a-5.87+(x-a)*.45,b+(y-b)*.45,3.495],[x-5.87,y,3.46]],i===1?1:i<4?2:3,[8],.012,3)
- });
- batch(g);
- const desk=group(p,-3.29,0,3.57);
- box(desk,body,0,.737,0,1.66,.087,.849,.043);
- for(let s of [-1,1])box(desk,rubber,s*.659,.35,.035,.099,.708,.65,.02);
- box(desk,steel,0,.795,0,.635,.035,.415,.018);
- const screen=group(desk,0,.802,-.193);screen.rotation.x=-.152;
- box(screen,black,0,.194,0,.639,.397,.027,.018);card(screen,pgm,0,.204,.015,.601,.338);
- tag(screen,'LIVE   /   PROGRAM',-.215,.345,.018,.139,.03,'#fff','#bd2343');
- for(let j=0;j<5;j++)for(let i=0;i<14;i++)box(desk,black,-.268+i*.041,.821,-.131+j*.039,.036,.009,.032,.003);
- box(desk,body,0,.815,.12,.239,.006,.122,.007);
- cyl(desk,ivory,.54,.875,.035,.064,.185,24,.061);cyl(desk,rubber,.54,.968,.035,.062,.003);
- ring(desk,ivory,.61,.868,.035,.05,.009,16);
- shadow(desk,.53,.786,.028,.41,.31);shadow(desk,0,.785,.001,1.13,.73);
- batch(desk);
-}
-

@@ -1,6 +1,6 @@
 Studio Relay | Original studio, wheel design and animation.
 
-Presenter generated using Ara 3D with CC0 MakeHuman assets.
+Presenter and seated player generated using Ara 3D with CC0 MakeHuman assets.
 https://www.makehumancommunity.org/
 https://ara3dgen.com/
 

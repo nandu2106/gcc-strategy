@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#090d12">
 <title>Studio Relay · Obsidian XR</title>
 <meta name="description" content="A guided, interactive 3D tour of a wheel broadcast from the studio cameras through Direct Connect to AWS and the player.">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=2">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2374f6d7' d='m16 1 13 7v16l-13 7-13-7V8z'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -18,14 +18,14 @@
  <canvas id="world" tabindex="0" aria-label="Interactive 3D broadcast studio. Drag to look around. Use W A S D to move in Explore mode."></canvas>
  <div class="shade"></div><div id="curtain"></div>
  <div class="spot"><span class="dot"></span><span id="location">Studio floor</span></div>
- <div class="action"><div id="choices" hidden></div><button id="trace" aria-pressed="false" title="Toggle all signal paths"><i data-icon="signal"></i><span>Signal paths</span></button></div>
+ <div class="action"><button id="route" hidden aria-pressed="false">Full route</button><div id="choices" hidden></div><button id="trace" aria-pressed="false" title="Toggle all signal paths"><i data-icon="signal"></i><span>Signal paths</span></button></div>
  <div id="toast" role="status" hidden></div><button id="reset" hidden><i data-icon="move"></i>Recenter</button>
  <div id="joy" hidden><div></div></div>
  <div id="loading"><span class="brand" data-icon="logo"></span><p>Setting up the studio…</p><progress></progress></div>
 </main>
 <section id="dock" aria-label="Walkthrough">
  <div class="row">
-  <div class="copy" aria-live="polite"><div class="title"><span id="counter">01 / 10</span><h1 id="title">The wheel spin</h1></div><p id="body"></p></div>
+  <div class="copy" aria-live="polite"><div class="title"><span id="counter">01 / 14</span><h1 id="title">The wheel spin</h1></div><p id="body"></p></div>
   <div class="controls">
    <button id="replay" class="square" data-icon="loop" title="Replay this scene" aria-label="Replay this scene"></button>
    <button id="prev" class="square" data-icon="back" title="Previous scene" aria-label="Previous scene"></button>
@@ -34,8 +34,8 @@
    <button id="chapters" class="square" title="All scenes" aria-label="All scenes" data-icon="list"></button>
   </div>
  </div>
- <div id="timeline"><input type="range" min="0" max="113" step=".05" value="0" id="seek" aria-label="Tour time"><nav id="track" aria-label="Tour scenes"></nav></div>
+ <div id="timeline"><input type="range" min="0" max="164" step=".05" value="0" id="seek" aria-label="Tour time"><nav id="track" aria-label="Tour scenes"></nav></div>
 </section>
 <dialog id="dialog"><div class="dialogtop"><h2></h2><button id="close" class="square" aria-label="Close" data-icon="close"></button></div><div id="inside"></div></dialog>
-<script src="./studio.js" defer></script>
+<script src="./studio.js?v=2" defer></script>
 </body></html>

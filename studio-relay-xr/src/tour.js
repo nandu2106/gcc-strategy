@@ -7,12 +7,18 @@ export const shots=[
  ['Ultimatte','Production desk','Replacing the backdrop','The selected feed enters **Ultimatte** as the foreground. Compare the green backing on the left with the finished composite on the right.',[-5.65,1.75,1.133],[-5.65,1.67,-.347],36,12],
  ['Encoders','Video rack','Encoding the program','An SDI distribution unit feeds **encoders A and B**. Each sends a compressed IP stream. Try taking encoder A offline.',[-4.13,1.61,.815],[-3.92,1.362,-.053],38,12],
  ['Network','Network rack','Across the studio LAN','The **access switch** receives the encoded packets. Its uplink carries the media VLAN to the core switch and onward to the router.',[-3.11,1.59,.73],[-3.26,1.449,-.042],35,11],
- ['Router','Network rack','Leaving the studio','The **edge router** forwards packets toward the carrier handoff. BGP provides the route to the AWS network.',[-3.385,1.23,.633],[-3.224,1.081,-.039],34,10],
- ['AWS','Route display','AWS Direct Connect','A **transit virtual interface** connects to a Direct Connect gateway. An associated Transit Gateway routes the stream to the media VPC.',[-5.87,1.622,6.495],[-5.87,1.59,3.45],39,14],
- ['Player','Player view','Back on the player’s screen','The **streaming service** sends the finished feed through a CDN. The player buffers, decodes and displays the same spin over the internet.',[-3.165,1.177,4.173],[-3.292,.988,3.424],39,12]
+ ['Router','Network rack','Leaving the studio','The **edge router** forwards the encoded stream to the optical patch. Follow the glowing amber fiber across the studio to the carrier handoff.',[-3.385,1.23,.633],[-3.224,1.081,-.039],34,10],
+ ['Fiber','Carrier handoff','AWS Direct Connect','Follow the amber fiber from the router to the **Direct Connect location**. A transit virtual interface carries the private traffic. BGP exchanges routes.',[6.91,1.836,5.85],[6.53,1.624,8.54],48,12],
+ ['Gateways','AWS network','Direct Connect to Transit Gateway','The **Direct Connect gateway** passes the stream to **AWS Transit Gateway**. Its route table points to the media VPC.',[4.03,1.78,5.76],[3.86,1.627,8.59],47,12],
+ ['VPC','AWS network','Into the media VPC','A **VPC attachment** brings the stream into the media network. Two receivers accept the separate video feeds from studio encoders A and B.',[1.26,1.721,5.91],[1.14,1.65,8.54],48,11],
+ ['Origin','Media processing','Preparing the live stream','The cloud transcodes the feed into three resolutions. The **origin** serves an HLS playlist and short video segments for adaptive playback.',[-1.33,1.719,5.96],[-1.47,1.675,8.51],47,11],
+ ['CDN','Edge delivery','CloudFront edge delivery','The player requests the stream over **HTTPS**. A CloudFront edge serves cached segments and fetches missing ones from the origin.',[-3.94,1.82,5.85],[-4.07,1.612,8.57],47,11],
+ ['Player','Player experience','The same spin on screen','The **player app** buffers, decodes and displays the live feed. Watch the result appear as the wheel stops. Replay the round to see it again.',[-5.43,1.649,6.235],[-6.59,1.244,8.165],42,18]
 ].map(([short,location,title,body,eye,target,fov,seconds],i)=>({short,location,title,body,eye,target,fov,seconds,i,plain:body.replaceAll('**','')}));
 export const starts=[0];for(let s of shots)starts.push(starts.at(-1)+s.seconds);
 export const duration=starts.at(-1);
+// Each of these positions is a standing spot on the same physical floor. Pitch stays under headset control.
+export const stations=[[0,4.52],[-2.19,3.52],[-2.97,4],[-5.65,1.67],[-5.65,1.14],[-3.86,.84],[-3.26,.79],[-3.23,.84],[6.53,6.37],[3.86,6.36],[1.14,6.4],[-1.47,6.4],[-4.07,6.4],[-5.47,6.678]];
 export const icons={
  logo:'<g stroke-width="2.5" stroke-linecap="round"><path d="M12 2.2 20.6 7v10L12 21.8 3.4 17V7z"/><path d="m3.4 7 8.6 5 8.6-5M12 12v9.8M8 4.5l8.6 5v5.1"/></g>',
  play:'<path fill="currentColor" stroke="none" d="M6 4.7A1.6 1.6 0 0 1 8.45 3.3L21 10.62a1.6 1.6 0 0 1 0 2.76L8.45 20.7A1.6 1.6 0 0 1 6 19.3Z"/>',
